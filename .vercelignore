@@ -1,0 +1,9 @@
+# Never ship local-only config to Vercel.
+# Production reads env vars from the Vercel dashboard (DSQL_ENDPOINT, AWS_ROLE_ARN, …);
+# the local .env forces PGlite, which can't run on Vercel's read-only filesystem.
+.env
+.env.local
+.env*.local
+.tessera-pglite
+.tessera-pglite-build
+*.log

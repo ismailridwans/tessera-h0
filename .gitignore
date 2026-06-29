@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+build/
+.env
+.env*.local
+.env.local
+*.log
+.DS_Store
+.vercel
+next-env.d.ts
+*.tsbuildinfo
+.tessera-pglite/
+
+.vercel
+
+# requires a PAT with 'workflow' scope to push; kept local only
+.github/workflows/

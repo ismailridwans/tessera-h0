@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 800" font-family="ui-sans-serif, system-ui, Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3340d6"/>
+    </marker>
+    <marker id="arw2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7b5bff"/>
+    </marker>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#1a1f4a" flood-opacity="0.10"/>
+    </filter>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3340d6"/><stop offset="1" stop-color="#7b5bff"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1060" height="800" fill="#f7f8fc"/>
+
+  <!-- title -->
+  <text x="40" y="48" font-size="28" font-weight="800" fill="#15141a" letter-spacing="-0.5">Tessera</text>
+  <text x="40" y="72" font-size="14" fill="#54525e">Oversell-proof reservation engine · Amazon Aurora DSQL × Vercel · Track 2 (Monetizable B2B)</text>
+  <rect x="846" y="30" width="174" height="44" rx="10" fill="#eafbe2" stroke="#9bd84a"/>
+  <text x="933" y="50" font-size="13" font-weight="800" fill="#2f6b00" text-anchor="middle">0 OVERSOLD</text>
+  <text x="933" y="65" font-size="10.5" fill="#3f7a00" text-anchor="middle" font-family="ui-monospace,monospace">strong-consistency guarantee</text>
+
+  <!-- ╔ BUYERS ╗ -->
+  <g filter="url(#sh)">
+    <rect x="250" y="100" width="240" height="58" rx="12" fill="#fff" stroke="#d9dbe6"/>
+    <rect x="570" y="100" width="240" height="58" rx="12" fill="#fff" stroke="#d9dbe6"/>
+  </g>
+  <text x="370" y="125" font-size="14" font-weight="700" fill="#15141a" text-anchor="middle">Buyers · region A</text>
+  <text x="370" y="144" font-size="11.5" fill="#697" text-anchor="middle" font-family="ui-monospace,monospace">us-east-1</text>
+  <text x="690" y="125" font-size="14" font-weight="700" fill="#15141a" text-anchor="middle">Buyers · region B</text>
+  <text x="690" y="144" font-size="11.5" fill="#697" text-anchor="middle" font-family="ui-monospace,monospace">eu-west-1</text>
+
+  <!-- arrows buyers -> vercel -->
+  <line x1="370" y1="158" x2="430" y2="196" stroke="#3340d6" stroke-width="2" marker-end="url(#arw)"/>
+  <line x1="690" y1="158" x2="630" y2="196" stroke="#3340d6" stroke-width="2" marker-end="url(#arw)"/>
+
+  <!-- ╔ VERCEL ╗ -->
+  <g filter="url(#sh)">
+    <rect x="60" y="198" width="760" height="232" rx="16" fill="#fff" stroke="#d4d7e3"/>
+  </g>
+  <circle cx="86" cy="224" r="5" fill="#111"/>
+  <text x="100" y="229" font-size="14.5" font-weight="800" fill="#15141a">Vercel — Next.js 15 (App Router · scaffolded with v0)</text>
+
+  <!-- vercel chips row 1 -->
+  <g font-size="12.5" font-weight="600">
+    <rect x="80" y="246" width="228" height="52" rx="10" fill="#f4f5fb" stroke="#dfe2f0"/>
+    <text x="194" y="270" fill="#15141a" text-anchor="middle">Storefront</text>
+    <text x="194" y="287" fill="#7b7b88" text-anchor="middle" font-size="10.5" font-family="ui-monospace,monospace">/demo</text>
+    <rect x="320" y="246" width="228" height="52" rx="10" fill="#f4f5fb" stroke="#dfe2f0"/>
+    <text x="434" y="270" fill="#15141a" text-anchor="middle">Dashboard · Integrity · Seats</text>
+    <text x="434" y="287" fill="#7b7b88" text-anchor="middle" font-size="10.5" font-family="ui-monospace,monospace">/app/*</text>
+    <rect x="560" y="246" width="228" height="52" rx="10" fill="#f4f5fb" stroke="#dfe2f0"/>
+    <text x="674" y="270" fill="#15141a" text-anchor="middle">Tenant Console</text>
+    <text x="674" y="287" fill="#7b7b88" text-anchor="middle" font-size="10.5" font-family="ui-monospace,monospace">/app/console</text>
+  </g>
+  <!-- vercel chips row 2 -->
+  <g font-size="12.5" font-weight="600">
+    <rect x="80" y="308" width="350" height="52" rx="10" fill="#eef0fe" stroke="#c3c8f5"/>
+    <text x="255" y="332" fill="#2a2f8a" text-anchor="middle">Reservation API + TypeScript SDK</text>
+    <text x="255" y="349" fill="#5560ff" text-anchor="middle" font-size="10.5" font-family="ui-monospace,monospace">/api/v1 · key-auth · idempotent · signed webhooks</text>
+    <rect x="442" y="308" width="346" height="52" rx="10" fill="#f4f5fb" stroke="#dfe2f0"/>
+    <text x="615" y="332" fill="#15141a" text-anchor="middle">Edge middleware · Fluid Compute · Server Actions</text>
+    <text x="615" y="349" fill="#7b7b88" text-anchor="middle" font-size="10.5" font-family="ui-monospace,monospace">Vercel Cron → expire holds</text>
+  </g>
+  <text x="80" y="392" font-size="11.5" fill="#697">Metered billing · usage-based MRR · revenue-protected ROI · unit economics — all computed live from real reservation volume</text>
+  <rect x="80" y="400" width="708" height="20" rx="6" fill="#fbfbe9" stroke="#e7e7b0"/>
+  <text x="434" y="414" font-size="11" fill="#6b6b1a" text-anchor="middle" font-weight="600">Monetizable B2B: $/mo base + 1.5% GMV take + $0.008 / reservation overage</text>
+
+  <!-- API -> payment / webhooks (right rail) -->
+  <g filter="url(#sh)">
+    <rect x="858" y="246" width="162" height="52" rx="10" fill="#fff" stroke="#d9dbe6"/>
+    <rect x="858" y="308" width="162" height="52" rx="10" fill="#fff" stroke="#d9dbe6"/>
+  </g>
+  <text x="939" y="268" font-size="12.5" font-weight="700" fill="#15141a" text-anchor="middle">Payment capture</text>
+  <text x="939" y="285" font-size="10.5" fill="#7b7b88" text-anchor="middle" font-family="ui-monospace,monospace">mock / Stripe</text>
+  <text x="939" y="330" font-size="12.5" font-weight="700" fill="#15141a" text-anchor="middle">Signed webhooks</text>
+  <text x="939" y="347" font-size="10.5" fill="#7b7b88" text-anchor="middle" font-family="ui-monospace,monospace">HMAC-SHA256</text>
+  <line x1="788" y1="272" x2="858" y2="272" stroke="#3340d6" stroke-width="2" marker-end="url(#arw)"/>
+  <line x1="788" y1="334" x2="858" y2="334" stroke="#3340d6" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arw)"/>
+
+  <!-- AUTH pill -->
+  <g filter="url(#sh)">
+    <rect x="270" y="452" width="340" height="48" rx="24" fill="#15141a"/>
+  </g>
+  <text x="440" y="473" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">Vercel OIDC → AWS IAM</text>
+  <text x="440" y="490" font-size="10.5" fill="#b9bcff" text-anchor="middle" font-family="ui-monospace,monospace">short-lived tokens · no stored DB password</text>
+  <line x1="440" y1="430" x2="440" y2="452" stroke="#3340d6" stroke-width="2" marker-end="url(#arw)"/>
+  <line x1="440" y1="500" x2="440" y2="538" stroke="#3340d6" stroke-width="2" marker-end="url(#arw)"/>
+
+  <!-- ╔ AURORA DSQL ╗ -->
+  <g filter="url(#sh)">
+    <rect x="60" y="540" width="760" height="212" rx="16" fill="#eef0fe" stroke="#c3c8f5"/>
+  </g>
+  <text x="84" y="568" font-size="15" font-weight="800" fill="#2a2f8a">Amazon Aurora DSQL — one logical database · strong consistency</text>
+  <text x="84" y="587" font-size="11.5" fill="#5560ff" font-family="ui-monospace,monospace">serverless · scales to zero · multi-region active-active writes</text>
+
+  <!-- two region cylinders -->
+  <g>
+    <ellipse cx="220" cy="610" rx="90" ry="14" fill="#fff" stroke="#9aa3ef"/>
+    <path d="M130 610 V662 a90 14 0 0 0 180 0 V610" fill="#fff" stroke="#9aa3ef"/>
+    <ellipse cx="220" cy="610" rx="90" ry="14" fill="#fff" stroke="#9aa3ef"/>
+    <text x="220" y="640" font-size="13" font-weight="700" fill="#2a2f8a" text-anchor="middle">us-east-1</text>
+    <text x="220" y="657" font-size="10.5" fill="#5560ff" text-anchor="middle" font-family="ui-monospace,monospace">endpoint</text>
+
+    <ellipse cx="660" cy="610" rx="90" ry="14" fill="#fff" stroke="#9aa3ef"/>
+    <path d="M570 610 V662 a90 14 0 0 0 180 0 V610" fill="#fff" stroke="#9aa3ef"/>
+    <ellipse cx="660" cy="610" rx="90" ry="14" fill="#fff" stroke="#9aa3ef"/>
+    <text x="660" y="640" font-size="13" font-weight="700" fill="#2a2f8a" text-anchor="middle">eu-west-1</text>
+    <text x="660" y="657" font-size="10.5" fill="#5560ff" text-anchor="middle" font-family="ui-monospace,monospace">endpoint</text>
+  </g>
+  <!-- active-active double arrow -->
+  <line x1="316" y1="636" x2="564" y2="636" stroke="#7b5bff" stroke-width="2.5" marker-start="url(#arw2)" marker-end="url(#arw2)"/>
+  <rect x="372" y="622" width="136" height="26" rx="13" fill="#fff" stroke="#c3b6f5"/>
+  <text x="440" y="639" font-size="11" font-weight="700" fill="#5b3bd6" text-anchor="middle">active-active writes</text>
+
+  <!-- data model callout -->
+  <rect x="84" y="700" width="712" height="36" rx="9" fill="#fff" stroke="#c3c8f5"/>
+  <text x="440" y="717" font-size="11.5" font-weight="700" fill="#2a2f8a" text-anchor="middle">Deliberate data model</text>
+  <text x="440" y="731" font-size="10.5" fill="#5560ff" text-anchor="middle" font-family="ui-monospace,monospace">sharded inventory · OCC retry on SQLSTATE 40001 · row-per-seat · UUID PKs · idempotency lookup · app-level referential integrity</text>
+
+  <!-- guarantee badge connector -->
+  <line x1="820" y1="636" x2="858" y2="636" stroke="#9bd84a" stroke-width="2" marker-end="url(#arw)"/>
+  <g filter="url(#sh)">
+    <rect x="858" y="600" width="162" height="72" rx="12" fill="#eafbe2" stroke="#9bd84a"/>
+  </g>
+  <text x="939" y="628" font-size="26" font-weight="800" fill="#2f6b00" text-anchor="middle" font-family="ui-monospace,monospace">0</text>
+  <text x="939" y="648" font-size="11.5" font-weight="700" fill="#2f6b00" text-anchor="middle">units oversold</text>
+  <text x="939" y="663" font-size="10" fill="#3f7a00" text-anchor="middle">every unit sold exactly once</text>
+</svg>

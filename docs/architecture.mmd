@@ -1,0 +1,37 @@
+%% Tessera architecture — render at https://mermaid.live or with the Mermaid CLI,
+%% then export PNG/SVG for the Devpost "Architecture Diagram" deliverable.
+flowchart TB
+    subgraph Buyers
+        A[Buyers · US-East-1]
+        B[Buyers · US-West-2]
+    end
+
+    subgraph Vercel["Vercel — Next.js (scaffolded in v0)"]
+        direction LR
+        SF[Storefront UI]
+        API["Reservation API + SDK\nServer Actions · Fluid Compute"]
+        DASH[Integrity Dashboard]
+        ADMIN[Tenant Admin Console]
+        MW[Edge middleware\nrequest id + security headers]
+    end
+
+    OIDC{{"Vercel OIDC → AWS IAM\nshort-lived tokens · no stored secrets"}}
+
+    subgraph DSQL["Amazon Aurora DSQL — one logical DB"]
+        direction LR
+        E[(Endpoint us-east-1\nstrongly consistent)]
+        W[(Endpoint us-west-2\nstrongly consistent)]
+        E <-->|active-active| W
+    end
+
+    PAY[[Payment provider\nmock / Stripe]]
+    HOOK[[Tenant webhooks\nHMAC-signed]]
+
+    A --> Vercel
+    B --> Vercel
+    Vercel --> OIDC --> DSQL
+    API --> PAY
+    API -.confirm.-> HOOK
+
+    NOTE["Data model: sharded inventory · OCC retry on 40001 · UUID PKs · app-level RI"]
+    DSQL --- NOTE
