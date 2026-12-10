@@ -1,246 +1,209 @@
-# Tessera — the oversell-proof reservation engine
+# Tessera
 
-**Every unit sold exactly once, anywhere on Earth, in real time.** No overselling, no
-double-booking, no race conditions — proven live across two AWS regions.
+Tessera is a tenant-aware reservation platform for inventory that cannot be sold twice.
+It combines a Next.js storefront and operations console with transactional stock control,
+idempotent holds, payment confirmation, and signed webhooks.
 
-Built for the **H0 Hackathon** ("Hack the Zero Stack with Vercel v0 and AWS Databases").
-Track: **Monetizable B2B** (reservation-correctness-as-a-service). Database: **Amazon Aurora DSQL**.
+The project is designed to run on Amazon Aurora DSQL for active-active, strongly consistent
+writes, but it can also run locally with PGlite or a normal PostgreSQL database.
 
-This is a full multi-tenant platform, not a demo: API-key auth, a public versioned
-REST API + TypeScript SDK, real payment capture, signed webhooks, a tenant admin
-console, a one-click two-region race, health checks, unit tests, CI, and Terraform
-for the keyless IAM/OIDC setup.
+## What you can do
 
----
+- Reserve and confirm seats or general-admission inventory.
+- Prevent an SKU from going below zero when concurrent requests compete.
+- Retry optimistic concurrency conflicts without distributed locks.
+- Use API keys to isolate tenants and their catalog, orders, and webhooks.
+- Inspect live inventory, hold activity, OCC conflicts, regions, and integrity checks.
+- Run a multi-region race against the last remaining unit.
+- Export or integrate the service through a versioned REST API and TypeScript SDK.
 
-## Why this exists (the 30-second pitch)
+## Product surfaces
 
-When a flash sale, a ticket on-sale, or a limited drop goes live, read/write traffic
-concentrates on a handful of inventory rows — and that lightweight data layer becomes the
-component most likely to fail. Naive apps oversell, double-book, and hand the same last seat
-to two buyers. Companies paper over it with brittle distributed locks.
-
-Tessera makes overselling **structurally impossible** by leaning on the one thing Aurora DSQL
-does that nothing else can: **serverless, multi-region, active-active writes with strong
-consistency.** Two buyers in two regions can hit "buy the last seat" at the same instant —
-exactly one wins, instantly, and the database guarantees it.
-
-## Why Aurora DSQL (this is the heart of the submission)
-
-| Capability | Aurora DSQL | Aurora PostgreSQL | DynamoDB global tables |
-| --- | --- | --- | --- |
-| Multi-region **writes** | ✅ active-active | ❌ single writer | ✅ but last-writer-wins |
-| Strong consistency across regions | ✅ | reads only (1 writer) | ❌ eventual |
-| Serverless / scale-to-zero | ✅ | partial | ✅ |
-
-Overselling is the textbook *eventual-consistency* failure. DSQL's strong consistency + OCC is
-the natural answer, so this app **is** an argument for why DSQL exists. Real precedent:
-Razorpay adopted DSQL for exactly this — multi-region strong consistency in financial workloads.
-
-## The deliberate data-model decisions (what judges grade)
-
-The judging rubric rewards "a data model... that reflects a deliberate architectural choice...
-real engineering decisions rather than surface-level generation." Here are ours, and why:
-
-1. **Sharded inventory** (`inventory_shards`, see [`db/schema.ts`](db/schema.ts)).
-   A SKU's units are split across *K* shard rows instead of one counter row. A flash sale on a
-   single row would be a **hot row**, and DSQL's optimistic concurrency control (OCC) would
-   reject the storm of concurrent writers with `SQLSTATE 40001`. Sharding keeps concurrent
-   buyers on different rows, so conflicts stay rare — while strong consistency still guarantees
-   we never oversell. *This is the key insight; the data model is the product.*
-2. **OCC retry with backoff + jitter** ([`db/occ.ts`](db/occ.ts)). DSQL never locks; it detects
-   conflicts at COMMIT and rejects the loser. We retry exactly once per conflict, with jitter to
-   avoid a thundering herd.
-3. **The no-oversell guard** ([`db/reservations.ts`](db/reservations.ts)). The decrement is
-   `UPDATE ... SET units_available = units_available - $1 WHERE ... AND units_available >= $1`.
-   It can never go negative; OCC + strong consistency does the rest.
-4. **UUID primary keys.** DSQL has no `SERIAL`; `gen_random_uuid()` needs no cross-node
-   coordination, so inserts spread out and never hotspot.
-5. **App-level referential integrity.** DSQL has no foreign keys/triggers/views — relationships
-   are declared with Drizzle `relations()` for type-safe joins and enforced in code.
-6. **Idempotency via a PK table** (`idempotency_keys`). Safe retries without relying on a unique
-   secondary index (DSQL builds those asynchronously, so a PK is the more reliable guard).
-7. **Transaction discipline.** Every write stays well under DSQL's limits (~3,000 rows / 10 MiB /
-   5 min); the cron expirer chunks its work. DDL is applied one statement per transaction with
-   `CREATE INDEX ASYNC` — see [`db/migrate.ts`](db/migrate.ts).
-
-## Architecture
-
-```
-Buyers (region A)   Buyers (region B)
-        \                 /
-         ▼               ▼
-   Vercel · Next.js (scaffolded in v0)
-   Fluid Compute · Server Actions · ISR
-   Storefront · Reservation API · Integrity Dashboard
-                  │
-   Vercel OIDC → AWS IAM (short-lived tokens, no stored secrets)
-                  ▼
-   Amazon Aurora DSQL  —  one logical DB, two active-active endpoints
-   (us-east-1  ⇄  us-west-2, strongly consistent)
-```
-
-## "Beyond a basic setup" (Vercel)
-
-- **Fluid Compute** + `attachDatabasePool()` for correct serverless connection lifecycle.
-- **OIDC keyless auth** — no AWS keys in the repo (the repo is public, as the rules require).
-- **Server Actions / API routes** on the Node runtime for the transactional core.
-- **ISR / polling** for the live stock counter; **Vercel Cron** to expire abandoned holds.
-- **Observability** via the Vercel dashboard.
-
-## Design
-
-A bespoke, dark-first design system (not a component-library default) so the UI is
-distinctive and memorable:
-
-- **Typeface:** Geist (Vercel's own, bundled — no build-time network fetch).
-- **Identity:** a tessellation logo (tiles that fit with no gaps/overlaps = no
-  overselling), a single indigo→violet signature gradient used sparingly.
-- **Tokens + components** live in [app/globals.css](app/globals.css); shared brand
-  (logo, nav, footer) in [components/site.tsx](components/site.tsx) and primitives
-  (animated counters, copy buttons) in [components/ui.tsx](components/ui.tsx).
-- **Front-end designed in relation to the back-end** (an explicit judging criterion):
-  the storefront shows live per-shard stock; the dashboard visualizes OCC retries,
-  the shard heatmap, and per-region writes; the race screen is a literal photo
-  finish. Plus skeleton loading, animated stat counters, `prefers-reduced-motion`,
-  focus-visible rings, and responsive layouts.
-
-Four surfaces: **marketing landing** `/`, **live storefront** `/demo`, **dashboard**
-`/app` (overview · `/app/integrity` · `/app/seats`), **tenant console** `/app/console`.
-
-## Run it locally
-
-**Zero-install local mode (no Docker, no AWS).** Aurora DSQL is PostgreSQL-compatible,
-so the app runs on an embedded Postgres (PGlite, WASM) for local dev:
-
-```bash
-npm install
-cp .env.example .env            # then uncomment: DATABASE_URL=pglite://./.tessera-pglite
-npm run db:migrate              # create tables
-npm run db:seed                 # demo tenant + 3 SKUs; PRINTS AN API KEY (copy it)
-npm run dev                     # → http://localhost:3000
-```
-
-Other local options (set `DATABASE_URL` accordingly):
-- **Real Postgres via Docker:** `docker compose up -d db` then
-  `DATABASE_URL=postgres://tessera:tessera@localhost:5432/tessera`.
-- **Aurora DSQL:** leave `DATABASE_URL` unset and set `DSQL_ENDPOINT` / `AWS_REGION`
-  (+ `AWS_ROLE_ARN` on Vercel). This is the production path.
-
-Pages: landing `/` · live storefront `/demo` · dashboard `/app` · integrity `/app/integrity`
-(with the ⚡ two-region race button) · seat map `/app/seats` · tenant console `/app/console` (paste the seeded API key).
-
-Verify the build, types, and tests:
-
-```bash
-npm run typecheck && npm test   # tsc + vitest (OCC retry / no-oversell logic)
-```
-
-Prove the guarantee under load:
-
-```bash
-npm run loadtest -- 500                          # first-party routes
-TESSERA_API_KEY=tsk_... npm run loadtest -- 500  # via the PUBLIC API
-# → "PASS: N sold of N available. Never oversold."
-```
-
-## Deploy on Vercel
-
-1. Push to GitHub (public repo). Import into Vercel.
-2. Marketplace → **AWS** → provision/link **Aurora DSQL**; connect it to the project.
-   (Take the **Storage Configuration** screenshot here — required for submission.)
-3. Set env vars: `DSQL_ENDPOINT`, `AWS_REGION`, `AWS_ROLE_ARN` (the IAM role your Vercel team's
-   OIDC assumes), and `CRON_SECRET`.
-4. Enable **Fluid Compute** in project settings.
-5. Run `npm run db:migrate` and `npm run db:seed` against the cluster.
-
-## Platform surface (the B2B product)
-
-Tenants integrate Tessera with an **API key** (`Authorization: Bearer tsk_...`).
-Everything the admin console does, it does through this same public API.
-
-| Method | Endpoint | Purpose |
+| Surface | Route | Use |
 | --- | --- | --- |
-| `POST` | `/api/v1/reservations` | Create a hold (idempotent) |
-| `POST` | `/api/v1/reservations/{holdId}/confirm` | Capture payment → confirm order |
-| `GET` | `/api/v1/inventory/{skuId}` | Live remaining stock |
-| `GET/POST` | `/api/v1/events`, `/api/v1/skus` | Manage catalog + sharded inventory |
-| `GET` | `/api/v1/orders` | Recent orders |
-| `GET/POST/DELETE` | `/api/v1/keys` | Mint / list / revoke API keys |
-| `GET/POST` | `/api/v1/webhooks` | Register signed webhook endpoints |
-| `GET` | `/api/health` | DB readiness probe |
+| Landing page | `/` | Product overview |
+| Storefront | `/demo` | Live stock and purchase simulation |
+| Integrity dashboard | `/app/integrity` | Shards, OCC metrics, regions, and race |
+| Seat map | `/app/seats` | Seat-level reservation view |
+| Operations console | `/app/console` | Tenant setup and resources |
 
-**TypeScript SDK** ([sdk/index.ts](sdk/index.ts)) — what a customer drops in:
+## Reservation flow
+
+1. A caller supplies an SKU, user, and idempotency key.
+2. Tessera creates a temporary hold against available inventory.
+3. The checkout step confirms the hold and payment.
+4. A confirmed order is stored and a signed webhook is queued.
+5. Expired holds are released by the scheduled cleanup route.
+
+The core write paths use an optimistic-concurrency retry and a guarded inventory decrement:
+
+```sql
+UPDATE inventory_shards
+SET units_available = units_available - $1
+WHERE shard_id = $2
+  AND units_available >= $1;
+```
+
+Conflict responses receive `SQLSTATE 40001` handling, bounded retries, and jitter so that
+contention does not turn into a synchronized retry storm.
+
+## Data strategy
+
+- **Sharded inventory:** A SKU is spread across several rows to reduce hot-row contention.
+- **UUID identifiers:** Inserts do not depend on database sequences or cross-node coordination.
+- **Idempotency:** Hold requests are protected by idempotency keys.
+- **Application integrity:** Referential behavior is enforced in application transactions because
+  DSQL does not provide all PostgreSQL foreign-key and trigger features.
+- **Tenant boundaries:** API keys resolve a tenant for every public API operation.
+- **Expiry discipline:** Cleanup work is processed in bounded chunks.
+
+## API overview
+
+Authenticated tenant operations accept an API key in the `Authorization` header:
+
+```http
+Authorization: Bearer tsk_...
+```
+
+| Operation | Route |
+| --- | --- |
+| Create a reservation | `POST /api/v1/reservations` |
+| Confirm a reservation | `POST /api/v1/reservations/{holdId}/confirm` |
+| Read inventory | `GET /api/v1/inventory/{skuId}` |
+| Manage catalog events | `GET/POST /api/v1/events` |
+| Manage SKUs | `GET/POST /api/v1/skus` |
+| List orders | `GET /api/v1/orders` |
+| Mint, list, or revoke keys | `GET/POST/DELETE /api/v1/keys` |
+| Register webhooks | `GET/POST /api/v1/webhooks` |
+| Test a webhook | `POST /api/v1/webhooks/{id}/test` |
+| Health check | `GET /api/health` |
+
+## TypeScript SDK
 
 ```ts
 import { TesseraClient } from "./sdk";
-const tessera = new TesseraClient({ apiKey: process.env.TESSERA_API_KEY!, baseUrl });
-const hold  = await tessera.reserve({ skuId, userId, idempotencyKey: crypto.randomUUID() });
-const order = await tessera.confirm(hold.holdId, { paymentToken: "tok_demo" });
+
+const client = new TesseraClient({
+  apiKey: process.env.TESSERA_API_KEY!,
+  baseUrl: process.env.TESSERA_BASE_URL!,
+});
+
+const hold = await client.reserve({
+  skuId,
+  userId,
+  idempotencyKey: crypto.randomUUID(),
+});
+
+const order = await client.confirm(hold.holdId, {
+  paymentToken: "tok_demo",
+});
 ```
 
-**Payments** ([lib/payments.ts](lib/payments.ts)) — provider-agnostic; mock by default
-(use `tok_fail` to demo a decline), Stripe adapter documented as a drop-in.
-**Webhooks** ([lib/webhooks.ts](lib/webhooks.ts)) — `reservation.confirmed` etc., signed
-with HMAC-SHA256 (`tessera-signature` header), delivery logged.
-**Infra** ([infra/main.tf](infra/main.tf)) — Terraform for the Vercel→AWS OIDC role.
+Payments are provider-agnostic. The default adapter accepts `tok_demo` and deliberately rejects
+`tok_fail`; the payment module can be replaced with a provider integration.
 
-## Submission package (`docs/`)
+Webhook deliveries include an HMAC-SHA256 signature in `tessera-signature`. Delivery attempts
+and response metadata are recorded by the platform.
 
-Everything needed to submit, ready to use:
+## Run locally
 
-- [docs/SUBMISSION.md](docs/SUBMISSION.md) — Devpost text fields (copy/paste) + deliverables checklist
-- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) — shot-by-shot <3-min video script + recording checklist
-- [docs/BLOG_POST.md](docs/BLOG_POST.md) — publish-ready technical blog (bonus content)
-- [docs/CONTENT_BONUS.md](docs/CONTENT_BONUS.md) — LinkedIn post, X thread, builder.aws.com post (claim the full +0.6)
-- [docs/architecture.mmd](docs/architecture.mmd) — editable Mermaid architecture diagram source
-- [docs/V0_PROMPTS.md](docs/V0_PROMPTS.md) — v0 prompts to regenerate each screen (demonstrates the v0 workflow)
+### Option A: PGlite
 
-## The 3-minute demo script
+PGlite provides an embedded PostgreSQL-compatible database and does not require Docker.
 
-1. **(0:00)** Problem: overselling the last seat is a billion-dollar data-tier failure.
-2. **(0:25)** Split screen — two browsers, two regions (region pill visible in the nav).
-   Both buy the **last seat** at once → one "Confirmed", one "Sold out". Instant.
-3. **(1:10)** Open `/dashboard`: **Oversold units = 0**, OCC retries climbing, orders split
-   across regions, shard heat map.
-4. **(1:40)** Run `npm run loadtest -- 2000` against the live URL → "Never oversold."
-5. **(2:15)** Show `db/reservations.ts` + `db/schema.ts`: "This is the deliberate architecture —
-   sharded inventory, OCC retry, the `>= qty` guard. Aurora DSQL makes it correct by default."
-6. **(2:45)** Close: every unit, exactly once, globally, in real time.
-
-## Project layout
-
-```
-app/
-  page.tsx                     storefront (live stock, buy → reserve+confirm)
-  dashboard/page.tsx           integrity dashboard + ⚡ two-region race button
-  admin/page.tsx               tenant console (events, SKUs, orders, keys, webhooks)
-  api/reserve · confirm        first-party storefront routes (demo tenant)
-  api/skus · metrics · health · demo/race · cron/expire-holds
-  api/v1/...                   public, API-key-authenticated, tenant-scoped API
-db/
-  schema.ts                    Drizzle model — UUID PKs, sharded inventory, no FKs
-  client.ts                    Aurora DSQL pool (OIDC on Vercel, SDK chain locally)
-  occ.ts                       OCC retry-with-jitter on SQLSTATE 40001
-  reservations.ts              reserve / confirm / releaseExpiredHolds (raw SQL txns)
-  metrics.ts                   integrity snapshot + live stock
-  migrate.ts · seed.ts         DSQL-aware migration runner + demo seed (prints API key)
-lib/
-  auth.ts                      API-key mint/hash/auth (PK-keyed lookup table)
-  tenant.ts · catalog.ts       tenant resolution + tenant-scoped catalog/reporting
-  reservation-service.ts       orchestration: hold → payment → order → webhook
-  payments.ts · webhooks.ts    payment provider abstraction + signed webhooks
-  api.ts                       requireTenant() guard for v1 routes
-sdk/index.ts                   zero-dep TypeScript client (TesseraClient)
-scripts/loadtest.ts            concurrency proof — asserts zero oversell
-tests/occ.test.ts              unit tests for the OCC retry logic (vitest)
-infra/main.tf                  Terraform: Vercel OIDC → IAM role for keyless DSQL auth
-.github/workflows/ci.yml       CI: typecheck + tests + build
-middleware.ts                  edge: request id + security headers
+```bash
+npm install
+cp .env.example .env
+# Set DATABASE_URL=pglite://./.tessera-pglite
+npm run db:migrate
+npm run db:seed
+npm run dev
 ```
 
-> ⚠️ **Verify before relying on it:** confirm the exact `AuroraDSQLPool` option for forwarding
-> Vercel OIDC credentials against the connector's current docs, and that `CREATE INDEX ASYNC
-> IF NOT EXISTS` is accepted on your DSQL version. Both are flagged inline in the code.
-> Multi-region DSQL clusters must stay within one Region set (e.g. US regions) — no
-> cross-continent active-active. Keep the demo intra-continent.
+Open `http://localhost:3000`.
+
+The seed command prints a demo API key for the operations console.
+
+### Option B: Docker PostgreSQL
+
+```bash
+docker compose up -d db
+```
+
+Then add this value to `.env`:
+
+```dotenv
+DATABASE_URL=postgres://tessera:tessera@localhost:5432/tessera
+```
+
+Run the migration and seed commands, then start Next.js:
+
+```bash
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+### Option C: Aurora DSQL
+
+Configure the DSQL endpoint and AWS identity in `.env` or your deployment environment:
+
+```dotenv
+DSQL_ENDPOINT=your-dsql-endpoint
+AWS_REGION=us-east-1
+AWS_ROLE_ARN=arn:aws:iam::123456789012:role/your-vercel-role
+CRON_SECRET=replace-me
+```
+
+For Vercel OIDC, the AWS role can be assumed at request time instead of storing access keys.
+
+## Quality checks
+
+Run the focused verification commands:
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+Exercise the concurrency guarantee locally or against a deployed instance:
+
+```bash
+npm run loadtest -- 500
+
+# Public API mode
+TESSERA_API_KEY=tsk_... npm run loadtest -- 500
+```
+
+A successful run reports that every sold unit was available and that no oversold shard was
+produced.
+
+## Repository map
+
+```text
+app/                    Next.js pages and HTTP routes
+components/             Shared shell, visual components, and UI primitives
+db/                     Schema, clients, migrations, OCC, reservations, and metrics
+lib/                    Authentication, tenant, catalog, payment, API, and webhook logic
+sdk/index.ts            TypeScript API client
+scripts/loadtest.ts     Concurrent purchase verification
+tests/occ.test.ts       OCC retry tests
+infra/main.tf           AWS Vercel OIDC infrastructure
+docs/                   Demo, submission, architecture, and content material
+```
+
+## Deployment notes
+
+- Build and deploy with Vercel.
+- Provision the database and configure `DSQL_ENDPOINT`, `AWS_REGION`, and `AWS_ROLE_ARN`.
+- Set `CRON_SECRET` for the hold-expiry schedule.
+- Run migrations and seed data against the target database.
+- Enable Fluid Compute and retain short-lived AWS credentials whenever possible.
+- Keep active-active DSQL endpoints in the same supported AWS Region set for predictable demo
+  behavior.
+
+## Submission resources
+
+The [docs](docs/) directory contains demo guidance, architecture sources, submission copy,
+and supporting project material.
